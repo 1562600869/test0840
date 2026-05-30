@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数字藏品管理</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0f1117;--surface:#1a1d27;--surface2:#242736;--border:#2e3144;--text:#e4e6f0;--text2:#9499b3;--accent:#6c5ce7;--accent2:#a29bfe;--green:#00b894;--red:#e17055;--blue:#0984e3;--yellow:#fdcb6e;--radius:10px}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:16px 32px;display:flex;align-items:center;gap:16px}
+header h1{font-size:20px;font-weight:700;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+header span{color:var(--text2);font-size:13px}
+nav{background:var(--surface);border-bottom:1px solid var(--border);padding:0 32px;display:flex;gap:0}
+nav button{background:none;border:none;color:var(--text2);font-size:14px;padding:12px 20px;cursor:pointer;border-bottom:2px solid transparent;transition:all .2s}
+nav button:hover{color:var(--text)}
+nav button.active{color:var(--accent2);border-bottom-color:var(--accent)}
+main{max-width:1100px;margin:0 auto;padding:24px 32px}
+.page{display:none}
+.page.active{display:block}
+h2{font-size:18px;margin-bottom:16px;font-weight:600}
+.stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:24px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px}
+.stat-card .label{font-size:12px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+.stat-card .value{font-size:28px;font-weight:700}
+.stat-card .value.green{color:var(--green)}
+.stat-card .value.red{color:var(--red)}
+.stat-card .value.blue{color:var(--blue)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:20px}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end}
+label{display:block;font-size:12px;color:var(--text2);margin-bottom:4px}
+input,select{width:100%;padding:8px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:14px;outline:none;transition:border .2s}
+input:focus,select:focus{border-color:var(--accent)}
+button.primary{background:var(--accent);color:#fff;border:none;padding:8px 20px;border-radius:6px;font-size:14px;cursor:pointer;transition:opacity .2s}
+button.primary:hover{opacity:.85}
+button.danger{background:var(--red);color:#fff;border:none;padding:4px 12px;border-radius:4px;font-size:12px;cursor:pointer}
+button.sell-btn{background:var(--yellow);color:#333;border:none;padding:4px 12px;border-radius:4px;font-size:12px;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;padding:10px 12px;color:var(--text2);font-size:12px;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border)}
+td{padding:10px 12px;border-bottom:1px solid var(--border)}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:600}
+.badge.holding{background:rgba(0,184,148,.15);color:var(--green)}
+.badge.sold{background:rgba(225,112,85,.15);color:var(--red)}
+.type-badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:12px;background:rgba(108,92,231,.15);color:var(--accent2)}
+.series-section{margin-bottom:24px}
+.series-header{display:flex;align-items:center;gap:12px;margin-bottom:8px;padding:8px 0}
+.series-header h3{font-size:16px;font-weight:600}
+.series-header .count{color:var(--text2);font-size:13px}
+.empty{color:var(--text2);text-align:center;padding:40px;font-size:14px}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100;justify-content:center;align-items:center}
+.modal-overlay.show{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:24px;width:400px;max-width:90vw}
+.modal h3{margin-bottom:16px;font-size:16px}
+.modal .form-grid{grid-template-columns:1fr}
+.modal .btn-row{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.modal .btn-row button.cancel{background:var(--surface2);color:var(--text);border:1px solid var(--border);padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px}
+.toast{position:fixed;top:20px;right:20px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 20px;font-size:14px;z-index:200;opacity:0;transform:translateY(-10px);transition:all .3s}
+.toast.show{opacity:1;transform:translateY(0)}
+.filter-row{display:flex;gap:8px;margin-bottom:16px;align-items:center}
+.filter-row select{width:auto;min-width:140px}
+</style>
+</head>
+<body>
+<header>
+<h1>数字藏品管理</h1>
+<span>本地藏品与交易记录工具</span>
+</header>
+<nav id="nav">
+<button class="active" data-page="register">藏品登记</button>
+<button data-page="sell">出售记录</button>
+<button data-page="holdings">持仓统计</button>
+<button data-page="pnl">盈亏统计</button>
+<button data-page="series">系列分组</button>
+</nav>
+<main>
+
+<div class="page active" id="page-register">
+<h2>登记新藏品</h2>
+<div class="card">
+<form id="form-register" class="form-grid">
+<div><label>名称</label><input id="r-name" required placeholder="如：无聊猿 #1234"></div>
+<div><label>系列名</label><input id="r-series" required placeholder="如：BAYC"></div>
+<div><label>类型</label><select id="r-type"><option value="avatar">头像</option><option value="art">艺术</option><option value="game_item">游戏道具</option><option value="virtual_land">虚拟土地</option><option value="other">其他</option></select></div>
+<div><label>获取价格（分）</label><input id="r-price" type="number" min="0" required placeholder="整数分"></div>
+<div><label>获取日期</label><input id="r-date" type="date" required></div>
+<div><button type="submit" class="primary">登记</button></div>
+</form>
+</div>
+<h2 style="margin-top:24px">全部藏品</h2>
+<div class="filter-row">
+<label>筛选类型：</label>
+<select id="filter-type"><option value="">全部</option><option value="avatar">头像</option><option value="art">艺术</option><option value="game_item">游戏道具</option><option value="virtual_land">虚拟土地</option><option value="other">其他</option></select>
+<label>筛选状态：</label>
+<select id="filter-status"><option value="">全部</option><option value="holding">持有中</option><option value="sold">已出售</option></select>
+</div>
+<div class="card" style="padding:0;overflow:auto">
+<table>
+<thead><tr><th>ID</th><th>名称</th><th>系列</th><th>类型</th><th>获取价</th><th>获取日期</th><th>状态</th><th>操作</th></tr></thead>
+<tbody id="tbl-all"></tbody>
+</table>
+</div>
+</div>
+
+<div class="page" id="page-sell">
+<h2>出售藏品</h2>
+<div class="card" style="padding:0;overflow:auto">
+<table>
+<thead><tr><th>ID</th><th>名称</th><th>系列</th><th>获取价</th><th>操作</th></tr></thead>
+<tbody id="tbl-holding"></tbody>
+</table>
+</div>
+<h2 style="margin-top:24px">出售记录</h2>
+<div class="card" style="padding:0;overflow:auto">
+<table>
+<thead><tr><th>藏品ID</th><th>名称</th><th>获取价</th><th>出售价</th><th>盈亏</th><th>出售日期</th></tr></thead>
+<tbody id="tbl-sales"></tbody>
+</table>
+</div>
+</div>
+
+<div class="page" id="page-holdings">
+<h2>持仓统计</h2>
+<div class="stats-row" id="holdings-stats"></div>
+<h2>持有中的藏品</h2>
+<div class="card" style="padding:0;overflow:auto">
+<table>
+<thead><tr><th>ID</th><th>名称</th><th>系列</th><th>类型</th><th>获取价</th><th>获取日期</th></tr></thead>
+<tbody id="tbl-holdings-detail"></tbody>
+</table>
+</div>
+</div>
+
+<div class="page" id="page-pnl">
+<h2>盈亏统计</h2>
+<div class="stats-row" id="pnl-stats"></div>
+<h2>已出售藏品明细</h2>
+<div class="card" style="padding:0;overflow:auto">
+<table>
+<thead><tr><th>藏品ID</th><th>名称</th><th>系列</th><th>获取价</th><th>出售价</th><th>盈亏</th><th>出售日期</th></tr></thead>
+<tbody id="tbl-pnl-detail"></tbody>
+</table>
+</div>
+</div>
+
+<div class="page" id="page-series">
+<h2>按系列分组</h2>
+<div id="series-container"></div>
+</div>
+
+</main>
+
+<div class="modal-overlay" id="sell-modal">
+<div class="modal">
+<h3>出售藏品</h3>
+<p id="sell-item-info" style="margin-bottom:12px;color:var(--text2);font-size:14px"></p>
+<div class="form-grid">
+<div><label>出售价格（分）</label><input id="sell-price" type="number" min="0" required></div>
+<div><label>出售日期</label><input id="sell-date" type="date" required></div>
+</div>
+<div class="btn-row">
+<button class="cancel" onclick="closeSellModal()">取消</button>
+<button class="primary" onclick="confirmSell()">确认出售</button>
+</div>
+</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var TYPE_MAP = {avatar:"头像",art:"艺术",game_item:"游戏道具",virtual_land:"虚拟土地",other:"其他"};
+var allItems = [];
+var sellingId = null;
+
+function fmtPrice(cents){
+    return (cents/100).toFixed(2);
+}
+
+function fmtPnl(cents){
+    var prefix = cents>=0?"+":"";
+    return prefix+fmtPrice(cents);
+}
+
+function today(){
+    return new Date().toISOString().slice(0,10);
+}
+
+function showToast(msg){
+    var t=document.getElementById("toast");
+    t.textContent=msg;
+    t.classList.add("show");
+    setTimeout(function(){t.classList.remove("show")},2000);
+}
+
+document.getElementById("r-date").value = today();
+
+document.querySelectorAll("#nav button").forEach(function(btn){
+    btn.addEventListener("click",function(){
+        document.querySelectorAll("#nav button").forEach(function(b){b.classList.remove("active")});
+        btn.classList.add("active");
+        document.querySelectorAll(".page").forEach(function(p){p.classList.remove("active")});
+        document.getElementById("page-"+btn.dataset.page).classList.add("active");
+        refresh();
+    });
+});
+
+document.getElementById("form-register").addEventListener("submit",function(e){
+    e.preventDefault();
+    var data={
+        name:document.getElementById("r-name").value,
+        series:document.getElementById("r-series").value,
+        type:document.getElementById("r-type").value,
+        acquisition_price:parseInt(document.getElementById("r-price").value),
+        acquisition_date:document.getElementById("r-date").value
+    };
+    fetch("/api/collectibles",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)})
+    .then(function(r){
+        if(!r.ok){return r.json().then(function(err){throw new Error(err.error)});}
+        return r.json();
+    })
+    .then(function(){
+        showToast("登记成功");
+        document.getElementById("form-register").reset();
+        document.getElementById("r-date").value=today();
+        refresh();
+    })
+    .catch(function(err){showToast(err.message)});
+});
+
+document.getElementById("filter-type").addEventListener("change",renderAllTable);
+document.getElementById("filter-status").addEventListener("change",renderAllTable);
+
+function renderAllTable(){
+    var ft=document.getElementById("filter-type").value;
+    var fs=document.getElementById("filter-status").value;
+    var items=allItems.filter(function(it){
+        if(ft && it.type!==ft) return false;
+        if(fs && it.status!==fs) return false;
+        return true;
+    });
+    var tbody=document.getElementById("tbl-all");
+    if(!items.length){tbody.innerHTML='<tr><td colspan="8" class="empty">暂无藏品</td></tr>';return;}
+    tbody.innerHTML=items.map(function(it){
+        return '<tr><td>'+it.id+'</td><td>'+esc(it.name)+'</td><td>'+esc(it.series)+'</td><td><span class="type-badge">'+TYPE_MAP[it.type]+'</span></td><td>'+fmtPrice(it.acquisition_price)+'</td><td>'+it.acquisition_date+'</td><td><span class="badge '+it.status+'">'+(it.status==="holding"?"持有中":"已出售")+'</span></td><td>'+(it.status==="holding"?'<button class="sell-btn" onclick="openSellModal('+it.id+')">出售</button>':'')+' <button class="danger" onclick="deleteItem('+it.id+')">删除</button></td></tr>';
+    }).join("");
+}
+
+function loadAll(){
+    fetch("/api/collectibles").then(function(r){return r.json()}).then(function(data){
+        allItems=data;
+        renderAllTable();
+    });
+}
+
+function loadHolding(){
+    fetch("/api/collectibles").then(function(r){return r.json()}).then(function(data){
+        var holding=data.filter(function(it){return it.status==="holding"});
+        var tbody=document.getElementById("tbl-holding");
+        if(!holding.length){tbody.innerHTML='<tr><td colspan="5" class="empty">没有持有中的藏品</td></tr>';return;}
+        tbody.innerHTML=holding.map(function(it){
+            return '<tr><td>'+it.id+'</td><td>'+esc(it.name)+'</td><td>'+esc(it.series)+'</td><td>'+fmtPrice(it.acquisition_price)+'</td><td><button class="sell-btn" onclick="openSellModal('+it.id+')">出售</button></td></tr>';
+        }).join("");
+    });
+}
+
+function loadSales(){
+    fetch("/api/collectibles").then(function(r){return r.json()}).then(function(allData){
+        var sold=allData.filter(function(it){return it.status==="sold"});
+        var tbody=document.getElementById("tbl-sales");
+        if(!sold.length){tbody.innerHTML='<tr><td colspan="6" class="empty">暂无出售记录</td></tr>';return;}
+        var rows=[];
+        var pending=sold.length;
+        sold.forEach(function(it){
+            fetch("/api/sales/"+it.id).then(function(r){return r.json()}).then(function(sales){
+                sales.forEach(function(s){
+                    var pnl=s.sale_price-it.acquisition_price;
+                    rows.push('<tr><td>'+it.id+'</td><td>'+esc(it.name)+'</td><td>'+fmtPrice(it.acquisition_price)+'</td><td>'+fmtPrice(s.sale_price)+'</td><td style="color:'+(pnl>=0?"var(--green)":"var(--red)")+'">'+fmtPnl(pnl)+'</td><td>'+s.sale_date+'</td></tr>');
+                });
+                pending--;
+                if(pending===0) tbody.innerHTML=rows.join("");
+            });
+        });
+    });
+}
+
+function loadHoldingsStats(){
+    fetch("/api/stats/holdings").then(function(r){return r.json()}).then(function(data){
+        document.getElementById("holdings-stats").innerHTML=
+            '<div class="stat-card"><div class="label">持有数量</div><div class="value blue">'+data.count+'</div></div>'+
+            '<div class="stat-card"><div class="label">持有总价值（获取价）</div><div class="value green">'+fmtPrice(data.total_value)+'</div></div>';
+    });
+    fetch("/api/collectibles").then(function(r){return r.json()}).then(function(data){
+        var holding=data.filter(function(it){return it.status==="holding"});
+        var tbody=document.getElementById("tbl-holdings-detail");
+        if(!holding.length){tbody.innerHTML='<tr><td colspan="6" class="empty">没有持有中的藏品</td></tr>';return;}
+        tbody.innerHTML=holding.map(function(it){
+            return '<tr><td>'+it.id+'</td><td>'+esc(it.name)+'</td><td>'+esc(it.series)+'</td><td><span class="type-badge">'+TYPE_MAP[it.type]+'</span></td><td>'+fmtPrice(it.acquisition_price)+'</td><td>'+it.acquisition_date+'</td></tr>';
+        }).join("");
+    });
+}
+
+function loadPnlStats(){
+    fetch("/api/stats/pnl").then(function(r){return r.json()}).then(function(data){
+        var color=data.total_pnl>=0?"green":"red";
+        document.getElementById("pnl-stats").innerHTML=
+            '<div class="stat-card"><div class="label">总盈亏</div><div class="value '+color+'">'+fmtPnl(data.total_pnl)+'</div></div>'+
+            '<div class="stat-card"><div class="label">已出售数量</div><div class="value blue">'+data.sold_count+'</div></div>';
+    });
+    fetch("/api/collectibles").then(function(r){return r.json()}).then(function(allData){
+        var sold=allData.filter(function(it){return it.status==="sold"});
+        var tbody=document.getElementById("tbl-pnl-detail");
+        if(!sold.length){tbody.innerHTML='<tr><td colspan="7" class="empty">暂无出售记录</td></tr>';return;}
+        var rows=[];
+        var pending=sold.length;
+        sold.forEach(function(it){
+            fetch("/api/sales/"+it.id).then(function(r){return r.json()}).then(function(sales){
+                sales.forEach(function(s){
+                    var pnl=s.sale_price-it.acquisition_price;
+                    rows.push('<tr><td>'+it.id+'</td><td>'+esc(it.name)+'</td><td>'+esc(it.series)+'</td><td>'+fmtPrice(it.acquisition_price)+'</td><td>'+fmtPrice(s.sale_price)+'</td><td style="color:'+(pnl>=0?"var(--green)":"var(--red)")+'">'+fmtPnl(pnl)+'</td><td>'+s.sale_date+'</td></tr>');
+                });
+                pending--;
+                if(pending===0) tbody.innerHTML=rows.join("");
+            });
+        });
+    });
+}
+
+function loadSeries(){
+    fetch("/api/collectibles/by-series").then(function(r){return r.json()}).then(function(groups){
+        var container=document.getElementById("series-container");
+        if(!groups.length){container.innerHTML='<div class="empty">暂无藏品</div>';return;}
+        container.innerHTML=groups.map(function(g){
+            return '<div class="series-section"><div class="series-header"><h3>'+esc(g.series)+'</h3><span class="count">'+g.count+' 件 · 总值 '+fmtPrice(g.total_value)+'</span></div><div id="series-items-'+esc(g.series).replace(/[^a-zA-Z0-9\u4e00-\u9fff]/g,"_")+'"></div></div>';
+        }).join("");
+        fetch("/api/collectibles").then(function(r){return r.json()}).then(function(allData){
+            groups.forEach(function(g){
+                var key="series-items-"+esc(g.series).replace(/[^a-zA-Z0-9\u4e00-\u9fff]/g,"_");
+                var el=document.getElementById(key);
+                if(!el) return;
+                var items=allData.filter(function(it){return it.series===g.series});
+                el.innerHTML='<div class="card" style="padding:0;overflow:auto"><table><thead><tr><th>ID</th><th>名称</th><th>类型</th><th>获取价</th><th>获取日期</th><th>状态</th></tr></thead><tbody>'+
+                items.map(function(it){
+                    return '<tr><td>'+it.id+'</td><td>'+esc(it.name)+'</td><td><span class="type-badge">'+TYPE_MAP[it.type]+'</span></td><td>'+fmtPrice(it.acquisition_price)+'</td><td>'+it.acquisition_date+'</td><td><span class="badge '+it.status+'">'+(it.status==="holding"?"持有中":"已出售")+'</span></td></tr>';
+                }).join("")+'</tbody></table></div>';
+            });
+        });
+    });
+}
+
+function openSellModal(id){
+    sellingId=id;
+    var item=allItems.find(function(it){return it.id===id});
+    if(!item) return;
+    document.getElementById("sell-item-info").textContent=item.name+"（"+item.series+"）· 获取价 "+fmtPrice(item.acquisition_price);
+    document.getElementById("sell-price").value="";
+    document.getElementById("sell-date").value=today();
+    document.getElementById("sell-modal").classList.add("show");
+}
+
+function closeSellModal(){
+    document.getElementById("sell-modal").classList.remove("show");
+    sellingId=null;
+}
+
+function confirmSell(){
+    if(!sellingId) return;
+    var price=parseInt(document.getElementById("sell-price").value);
+    var date=document.getElementById("sell-date").value;
+    if(isNaN(price)||!date){showToast("请填写完整信息");return;}
+    if(price<=0){showToast("出售价格必须是正整数");return;}
+    var item=allItems.find(function(it){return it.id===sellingId});
+    if(item&&date<item.acquisition_date){showToast("出售日期必须晚于或等于获取日期");return;}
+    fetch("/api/collectibles/"+sellingId+"/sell",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sale_price:price,sale_date:date})})
+    .then(function(r){
+        if(!r.ok){return r.json().then(function(err){throw new Error(err.error)});}
+        return r.json();
+    })
+    .then(function(){
+        showToast("出售成功");
+        closeSellModal();
+        refresh();
+    })
+    .catch(function(err){showToast(err.message)});
+}
+
+function deleteItem(id){
+    if(!confirm("确认删除此藏品？")) return;
+    fetch("/api/collectibles/"+id,{method:"DELETE"}).then(function(){
+        showToast("已删除");
+        refresh();
+    });
+}
+
+function esc(s){
+    var d=document.createElement("div");
+    d.textContent=s;
+    return d.innerHTML;
+}
+
+function refresh(){
+    var active=document.querySelector("#nav button.active");
+    if(!active) return;
+    var page=active.dataset.page;
+    if(page==="register") loadAll();
+    else if(page==="sell"){loadHolding();loadSales();}
+    else if(page==="holdings") loadHoldingsStats();
+    else if(page==="pnl") loadPnlStats();
+    else if(page==="series") loadSeries();
+}
+
+refresh();
+</script>
+</body>
+</html>
